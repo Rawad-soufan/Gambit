@@ -6,8 +6,13 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .min(1, "Enter your email.")
+    .max(254, "Keep your email to 254 characters.")
     .email("Enter a valid email address."),
-  password: z.string().min(1, "Enter your password."),
+  password: z.string().min(1, "Enter your password.").max(72, "Use at most 72 characters."),
+});
+export const registrationSchema = loginSchema.refine(({ password }) => password.length >= 8, {
+  path: ["password"],
+  message: "Use at least 8 characters.",
 });
 function convertNumber(value) {
   if (typeof value !== "string") return value;

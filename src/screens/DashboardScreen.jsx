@@ -25,10 +25,6 @@ export default function DashboardScreen() {
   function openLift(entry) {
     router.push({ pathname: "/details", params: { id: entry.id } });
   }
-  function handleLogout() {
-    logout();
-    router.replace("/login");
-  }
   return (
     <Screen>
       <PageHeader title="Gambit" subtitle="Your powerlifting journal." />
@@ -69,7 +65,7 @@ export default function DashboardScreen() {
           ))
         )}
       </DataGate>
-      <AppButton text="Log out" variant="secondary" onPress={handleLogout} />
+      <AppButton text="Log out" variant="secondary" onPress={() => logout()} />
     </Screen>
   );
 }

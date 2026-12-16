@@ -18,6 +18,7 @@ function Navigation() {
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="index" />
           <Stack.Screen name="login" />
+          <Stack.Screen name="register" />
         </Stack.Protected>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="dashboard" />

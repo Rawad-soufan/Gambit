@@ -1,108 +1,77 @@
-import AppButton from "../components/AppButton";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
-import { Card,
-  Field,
-  PageHeader,
-  Screen,
-  styles,
-} from "../components/ui";
-import { colors, demoCredentials } from "../constants/theme";
+import AppButton from "../components/AppButton";
+import { Field, PageHeader, Screen, styles } from "../components/ui";
 import { useApp } from "../context/AppProvider";
-import { fieldErrors, loginSchema } from "../lib/validation";
-export default function LoginScreen() {
-  const { login } = useApp();
+import { fieldErrors, loginSchema, registrationSchema } from "../lib/validation";
+
+export default function LoginScreen({ registering = false }) {
+  const { login, register } = useApp();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [errors, setErrors] = useState({});
   const [authError, setAuthError] = useState("");
-  function submit() {
+  const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
+
+  async function submit() {
+    if (submitting.current) return;
+    const schema = registering ? registrationSchema : loginSchema;
+    const result = schema.safeParse({ email, password });
     setAuthError("");
-    const result = loginSchema.safeParse({ email, password });
     if (!result.success) {
       setErrors(fieldErrors(result.error));
       return;
     }
     setErrors({});
-    if (!login(result.data.email, result.data.password)) {
-      setAuthError(
-        "Incorrect email or password. Use the demo credentials below.",
-      );
-      return;
+    submitting.current = true;
+    setPending(true);
+    try {
+      if (registering) {
+        await register(result.data);
+        router.replace("/login");
+      } else {
+        await login(result.data);
+      }
+    } catch (error) {
+      setErrors(error.fields ?? {});
+      setAuthError(error.message);
+    } finally {
+      submitting.current = false;
+      setPending(false);
     }
-    router.replace("/dashboard");
   }
+
   return (
     <Screen>
       <AppButton
-        text="← Welcome"
+        text={registering ? "Back to login" : "Back to welcome"}
         variant="secondary"
-        onPress={() => router.replace("/")}
+        disabled={pending}
+        onPress={() => router.replace(registering ? "/login" : "/")}
       />
-      <View style={{ paddingTop: 20 }}>
-        <PageHeader
-          eyebrow="Gambit / Athlete access"
-          title="Welcome back."
-          subtitle="Your next session starts here."
-        />
-      </View>
+      <PageHeader
+        title={registering ? "Create your account." : "Welcome back."}
+        subtitle={registering ? "Start a private lift log." : "Log in to your lift log."}
+      />
       <View style={{ gap: 20 }}>
-        <Field
-          label="Email"
-          value={email}
-          onChangeText={(value) => {
-            setEmail(value);
-            setAuthError("");
-          }}
-          error={errors.email}
-          placeholder="you@example.com"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="email"
-        />
-        <Field
-          label="Password"
-          value={password}
-          onChangeText={(value) => {
-            setPassword(value);
-            setAuthError("");
-          }}
-          error={errors.password}
-          placeholder="Enter your password"
-          secureTextEntry={!visible}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          onSubmitEditing={submit}
-          returnKeyType="go"
-        />
-        <AppButton
-          text={visible ? "Hide password" : "Show password"}
-          variant="secondary"
-          onPress={() => setVisible(!visible)}
-        />
-        {!!authError && (
-          <Text accessibilityLiveRegion="polite" style={styles.error}>
-            {authError}
-          </Text>
-        )}
-        <AppButton text="Log in →" onPress={submit} />
+        <Field label="Email" value={email} onChangeText={setEmail} error={errors.email}
+          placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none"
+          autoCorrect={false} autoComplete="email" editable={!pending} />
+        <Field label="Password" value={password} onChangeText={setPassword} error={errors.password}
+          helper={registering ? "Use at least 8 characters." : undefined}
+          placeholder="Enter your password" secureTextEntry={!visible} autoCapitalize="none"
+          autoCorrect={false} autoComplete={registering ? "new-password" : "current-password"}
+          onSubmitEditing={submit} returnKeyType="go" editable={!pending} />
+        <AppButton text={visible ? "Hide password" : "Show password"} variant="secondary"
+          disabled={pending} onPress={() => setVisible(!visible)} />
+        {!!authError && <Text accessibilityLiveRegion="polite" style={styles.error}>{authError}</Text>}
+        <AppButton text={registering ? "Create account" : "Log in"} busy={pending} onPress={submit} />
+        {!registering && <AppButton text="Create an account" variant="secondary"
+          disabled={pending} onPress={() => router.push("/register")} />}
       </View>
-      <Card>
-        <Text style={[styles.label, { color: colors.accent }]}>
-          Try the demo
-        </Text>
-        <Text selectable style={styles.body}>
-          Email: {demoCredentials.email}
-          {"\n"}Password: {demoCredentials.password}
-        </Text>
-        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 19 }}>
-          Use these mock credentials. Your lift log is stored on this device.
-        </Text>
-      </Card>
     </Screen>
   );
 }

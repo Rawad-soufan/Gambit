@@ -15,7 +15,3 @@ export const exerciseLabels = {
   bench: "Bench press",
   deadlift: "Deadlift",
 };
-export const demoCredentials = {
-  email: "athlete@gambit.app",
-  password: "Gambit123!",
-};
