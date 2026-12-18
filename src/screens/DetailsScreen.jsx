@@ -1,17 +1,16 @@
 import AppButton from "../components/AppButton";
-import { useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
-import { Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { ActivityIndicator, Text, View } from "react-native";
 import { ConfirmationDialog } from "../components/ConfirmationDialog";
 import { Card,
-  DataGate,
   EmptyState,
   Metric,
   PageHeader,
   Screen,
   styles,
 } from "../components/ui";
-import { exerciseLabels } from "../constants/theme";
+import { colors, exerciseLabels } from "../constants/theme";
 import { useApp } from "../context/AppProvider";
 import {
   displayDate,
@@ -21,10 +20,28 @@ import {
 } from "../lib/calculations";
 export default function DetailsScreen() {
   const { id } = useLocalSearchParams();
-  const { entries, deleteLift, saving } = useApp();
-  const entry = entries.find((item) => item.id === id);
+  const liftId = typeof id === "string" ? id : undefined;
+  const { getLift, deleteLift, saving } = useApp();
+  const [lookup, setLookup] = useState({ pending: true });
+  const [attempt, setAttempt] = useState(0);
+  const entry = lookup.entry;
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState(null);
+  useFocusEffect(useCallback(() => {
+    if (!liftId) {
+      setLookup({ pending: false });
+      return;
+    }
+    let active = true;
+    setLookup({ pending: true });
+    getLift(liftId).then(
+      (entry) => { if (active) setLookup({ entry }); },
+      (failure) => {
+        if (active) setLookup(failure.status === 404 ? {} : { error: failure.message });
+      },
+    );
+    return () => { active = false; };
+  }, [liftId, getLift, attempt]));
   async function remove() {
     if (!entry) return;
     setError(null);
@@ -49,8 +66,15 @@ export default function DetailsScreen() {
           router.canGoBack() ? router.back() : router.replace("/log")
         }
       />
-      <DataGate>
-        {entry ? (
+      {lookup.pending ? (
+        <Card>
+          <ActivityIndicator color={colors.accent} />
+          <Text style={styles.body}>Loading lift details…</Text>
+        </Card>
+      ) : lookup.error ? (
+        <EmptyState title="Couldn’t load this lift" description={lookup.error}
+          action="Try again" onAction={() => setAttempt((current) => current + 1)} />
+      ) : entry ? (
           <>
             <PageHeader
               eyebrow="Gambit / Lift details"
@@ -119,8 +143,7 @@ export default function DetailsScreen() {
             action="Open lift log"
             onAction={() => router.replace("/log")}
           />
-        )}
-      </DataGate>
+      )}
     </Screen>
   );
 }
